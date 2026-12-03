@@ -3,22 +3,23 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+concurrency:
+  group: atelier-macos-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
-      - name: Compiler le binaire universel
+      - name: Compiler pour Apple Silicon
         shell: bash
         run: |
           set -euo pipefail
           APP="build/Atelier.app"
           mkdir -p "$APP/Contents/MacOS"
-          xcrun swiftc -swift-version 5 -parse-as-library -O -target arm64-apple-macos13.0 Sources/Atelier.swift -o build/atelier-arm64
-          xcrun swiftc -swift-version 5 -parse-as-library -O -target x86_64-apple-macos13.0 Sources/Atelier.swift -o build/atelier-x86_64
-          xcrun lipo -create build/atelier-arm64 build/atelier-x86_64 -output "$APP/Contents/MacOS/Atelier"
+          xcrun swiftc -swift-version 5 -parse-as-library -O -target arm64-apple-macos13.0 Sources/Atelier.swift -o "$APP/Contents/MacOS/Atelier"
           cat > "$APP/Contents/Info.plist" <<'PLIST'
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
