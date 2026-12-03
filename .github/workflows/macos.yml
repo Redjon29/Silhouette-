@@ -1,0 +1,52 @@
+name: Compiler Atelier macOS
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compiler le binaire universel
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP="build/Atelier.app"
+          mkdir -p "$APP/Contents/MacOS"
+          xcrun swiftc -swift-version 5 -parse-as-library -O -target arm64-apple-macos13.0 Sources/Atelier.swift -o build/atelier-arm64
+          xcrun swiftc -swift-version 5 -parse-as-library -O -target x86_64-apple-macos13.0 Sources/Atelier.swift -o build/atelier-x86_64
+          xcrun lipo -create build/atelier-arm64 build/atelier-x86_64 -output "$APP/Contents/MacOS/Atelier"
+          cat > "$APP/Contents/Info.plist" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>CFBundleExecutable</key><string>Atelier</string>
+          <key>CFBundleIdentifier</key><string>fr.redjon29.atelier</string>
+          <key>CFBundleName</key><string>Atelier</string>
+          <key>CFBundlePackageType</key><string>APPL</string>
+          <key>CFBundleShortVersionString</key><string>0.1.0</string>
+          <key>CFBundleVersion</key><string>1</string>
+          <key>LSMinimumSystemVersion</key><string>13.0</string>
+          <key>NSBluetoothAlwaysUsageDescription</key><string>Atelier recherche et diagnostique votre machine de découpe Bluetooth.</string>
+          <key>NSHighResolutionCapable</key><true/>
+          </dict></plist>
+          PLIST
+          plutil -lint "$APP/Contents/Info.plist"
+          codesign --force --sign - "$APP"
+          codesign --verify --strict "$APP"
+          xcrun lipo -info "$APP/Contents/MacOS/Atelier"
+      - name: Créer le DMG
+        shell: bash
+        run: |
+          mkdir -p build/dmg
+          ditto build/Atelier.app build/dmg/Atelier.app
+          ln -s /Applications build/dmg/Applications
+          hdiutil create -volname Atelier -srcfolder build/dmg -ov -format UDZO build/Atelier-v0.1.0-macOS.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Atelier-v0.1.0-macOS
+          path: build/Atelier-v0.1.0-macOS.dmg
+          if-no-files-found: error
